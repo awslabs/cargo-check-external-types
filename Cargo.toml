@@ -23,4 +23,3 @@ wildmatch = "2"
 
 [dev-dependencies]
 pretty_assertions = "1.4"
-test_bin = "0.4"
