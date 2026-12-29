@@ -162,6 +162,7 @@ impl Visitor {
                 bounds,
                 type_,
                 generics,
+                default_unstable: _,
             } => {
                 path.push(ComponentType::AssocType, item);
                 if let Some(typ) = type_ {
