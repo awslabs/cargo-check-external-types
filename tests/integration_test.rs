@@ -7,8 +7,7 @@ use cargo_check_external_types::cargo::handle_failure;
 use pretty_assertions::assert_str_eq;
 use std::fs;
 use std::path::Path;
-use std::process::Output;
-use test_bin::get_test_bin;
+use std::process::{Command, Output};
 
 /// Returns (stdout, stderr)
 pub fn output_text(output: &Output) -> (String, String) {
@@ -19,7 +18,7 @@ pub fn output_text(output: &Output) -> (String, String) {
 }
 
 fn run_with_args(in_path: impl AsRef<Path>, args: &[&str]) -> String {
-    let mut cmd = get_test_bin("cargo-check-external-types");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_cargo-check-external-types"));
     cmd.current_dir(in_path.as_ref());
     cmd.arg("check-external-types");
     for &arg in args {
@@ -38,7 +37,7 @@ fn run_with_args(in_path: impl AsRef<Path>, args: &[&str]) -> String {
 
 /// Run the tool and return (exit_code, stdout, stderr)
 fn run_with_args_full(in_path: impl AsRef<Path>, args: &[&str]) -> (i32, String, String) {
-    let mut cmd = get_test_bin("cargo-check-external-types");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_cargo-check-external-types"));
     cmd.current_dir(in_path.as_ref());
     cmd.arg("check-external-types");
     for &arg in args {
