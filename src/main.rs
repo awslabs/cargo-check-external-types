@@ -92,6 +92,9 @@ struct CheckExternalTypesArgs {
     /// Skip unsupported package types (binary-only, proc-macro) instead of erroring
     #[arg(long)]
     skip_unsupported: bool,
+    /// Returns this code when some warnings occurred without error
+    #[arg(long, default_value_t = 0)]
+    warning_return_code: i32,
 }
 
 #[derive(Parser, Debug, Eq, PartialEq)]
@@ -102,6 +105,7 @@ enum Args {
 
 enum Error {
     ValidationErrors,
+    Warning { code: i32 },
     Failure(anyhow::Error),
 }
 
@@ -141,6 +145,7 @@ fn main() {
     process::exit(match run_main() {
         Ok(_) => 0,
         Err(Error::ValidationErrors) => 1,
+        Err(Error::Warning { code }) => code,
         Err(Error::Failure(err)) => {
             println!("{:#}", dbg!(err));
             2
@@ -207,6 +212,7 @@ fn run_main() -> Result<(), Error> {
     };
 
     let mut had_validation_errors = false;
+    let mut had_warnings = false;
 
     for package in packages {
         if is_workspace_mode {
@@ -265,6 +271,8 @@ fn run_main() -> Result<(), Error> {
                     ErrorPrinter::new(&cargo_metadata.workspace_root).pretty_print_errors(&errors);
                     if errors.error_count() > 0 {
                         had_validation_errors = true;
+                    } else if errors.warning_count() > 0 {
+                        had_warnings = true;
                     }
                 }
                 OutputFormat::MarkdownTable => {
@@ -303,6 +311,10 @@ fn run_main() -> Result<(), Error> {
 
     if had_validation_errors {
         Err(Error::ValidationErrors)
+    } else if had_warnings {
+        Err(Error::Warning {
+            code: args.warning_return_code,
+        })
     } else {
         Ok(())
     }
@@ -430,6 +442,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types"]).unwrap()
         );
@@ -451,6 +464,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--all-features"]).unwrap()
         );
@@ -472,6 +486,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--no-default-features"])
                 .unwrap()
@@ -494,6 +509,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--features", "foo,bar"])
                 .unwrap()
@@ -516,6 +532,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from([
                 "cargo",
@@ -543,6 +560,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from([
                 "cargo",
@@ -570,6 +588,7 @@ mod arg_parse_tests {
                 verbose: true,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--verbose"]).unwrap()
         );
@@ -591,6 +610,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::MarkdownTable,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from([
                 "cargo",
@@ -618,6 +638,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--offline"]).unwrap()
         );
@@ -639,6 +660,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--locked"]).unwrap()
         );
@@ -660,6 +682,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--frozen"]).unwrap()
         );
@@ -681,6 +704,7 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: false,
+                warning_return_code: 0,
             }),
             Args::try_parse_from([
                 "cargo",
@@ -721,8 +745,37 @@ mod arg_parse_tests {
                 verbose: false,
                 output_format: OutputFormat::Errors,
                 skip_unsupported: true,
+                warning_return_code: 0,
             }),
             Args::try_parse_from(["cargo", "check-external-types", "--skip-unsupported"]).unwrap()
+        );
+    }
+
+    #[test]
+    fn warning_return_code() {
+        assert_eq!(
+            Args::CheckExternalTypes(CheckExternalTypesArgs {
+                all_features: false,
+                no_default_features: false,
+                features: None,
+                manifest_path: None,
+                target: None,
+                offline: false,
+                locked: false,
+                frozen: false,
+                config: None,
+                verbose: false,
+                output_format: OutputFormat::Errors,
+                skip_unsupported: false,
+                warning_return_code: 2,
+            }),
+            Args::try_parse_from([
+                "cargo",
+                "check-external-types",
+                "--warning-return-code",
+                "2"
+            ])
+            .unwrap()
         );
     }
 }
